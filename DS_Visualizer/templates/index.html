@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Data Structure Visualizer</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f7fb;
+      margin: 0;
+      padding: 24px;
+      color: #333;
+    }
+
+    .container {
+      max-width: 700px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+      padding: 24px;
+    }
+
+    h1 {
+      margin-top: 0;
+      color: #2c3e50;
+    }
+
+    .box {
+      border: 1px solid #dbe4ee;
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+      background: #fafcff;
+    }
+
+    textarea,
+    input[type="text"],
+    input[type="number"] {
+      width: 100%;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 14px;
+      box-sizing: border-box;
+      margin-top: 6px;
+    }
+
+    textarea {
+      min-height: 100px;
+      resize: vertical;
+    }
+
+    .button-group {
+      display: flex;
+      gap: 12px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      background: #2563eb;
+      color: white;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    button:hover {
+      background: #1d4ed8;
+    }
+
+    .small {
+      font-size: 14px;
+      color: #64748b;
+      margin-top: 6px;
+    }
+
+    .status {
+      margin-top: 12px;
+      color: #0f766e;
+      font-weight: bold;
+      min-height: 20px;
+    }
+
+    .response-box {
+      margin-top: 16px;
+      border: 1px solid #dbe4ee;
+      border-radius: 10px;
+      padding: 16px;
+      background: #f8fafc;
+    }
+
+    .response-list {
+      padding-left: 20px;
+      margin: 8px 0 0;
+    }
+
+    .response-list li {
+      margin-bottom: 8px;
+      color: #0f172a;
+    }
+
+    .response-list li strong {
+      display: block;
+      margin-bottom: 4px;
+      color: #1e293b;
+    }
+
+    .checklist {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      color: #334155;
+    }
+
+    .operation-panel[hidden] {
+      display: none;
+    }
+
+    .operation-panel {
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Data Structure Visualizer</h1>
+
+    <div class="box">
+      <strong>Select data structure(s):</strong>
+
+      <div class="checklist">
+        <label class="option">
+          <input type="checkbox" name="structure" value="list" checked />
+          <span>List</span>
+        </label>
+
+        <label class="option">
+          <input type="checkbox" name="structure" value="linked_list" />
+          <span>Linked List</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="box">
+      <strong>Select operation(s):</strong>
+
+      <div class="checklist">
+        <label class="option">
+          <input type="checkbox" name="operation" value="create" checked />
+          <span>Create</span>
+        </label>
+
+        <label class="option">
+          <input type="checkbox" name="operation" value="edit" />
+          <span>Edit</span>
+        </label>
+
+        <label class="option">
+          <input type="checkbox" name="operation" value="delete" />
+          <span>Delete</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="box">
+      <div id="createPanel" class="operation-panel">
+        <label for="dataInput"><strong>Enter data for create:</strong></label>
+        <textarea id="dataInput" placeholder="Enter values separated by commas, e.g. 10, 20, 30">10, 20, 30</textarea>
+        <div class="small">Use commas to separate values.</div>
+      </div>
+
+      <div id="editPanel" class="operation-panel" hidden>
+        <label for="editIndex"><strong>Index to edit:</strong></label>
+        <input type="number" id="editIndex" min="0" placeholder="Enter index" />
+
+        <label for="editValue" style="margin-top: 10px; display: block;"><strong>New value:</strong></label>
+        <input type="text" id="editValue" placeholder="Enter new value" />
+      </div>
+
+      <div id="deletePanel" class="operation-panel" hidden>
+        <label for="deleteIndex"><strong>Index to delete:</strong></label>
+        <input type="number" id="deleteIndex" min="0" placeholder="Enter index" />
+      </div>
+
+      <div class="button-group">
+        <button id="sendBtn" type="button">Send selected data</button>
+      </div>
+
+      <div id="status" class="status"></div>
+
+      <div class="response-box">
+        <strong>Backend response(s):</strong>
+        <ul id="responseOutput" class="response-list">
+          <li>No response yet.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const dataInput = document.getElementById('dataInput');
+    const editIndex = document.getElementById('editIndex');
+    const editValue = document.getElementById('editValue');
+    const deleteIndex = document.getElementById('deleteIndex');
+
+    const createPanel = document.getElementById('createPanel');
+    const editPanel = document.getElementById('editPanel');
+    const deletePanel = document.getElementById('deletePanel');
+
+    const sendBtn = document.getElementById('sendBtn');
+    const status = document.getElementById('status');
+    const responseOutput = document.getElementById('responseOutput');
+
+    const structureLabels = {
+      list: 'List',
+      linked_list: 'Linked List'
+    };
+
+    const operationLabels = {
+      create: 'Create',
+      edit: 'Edit',
+      delete: 'Delete'
+    };
+
+    const routeBaseMap = {
+      list: '/list',
+      linked_list: '/linked_list'
+    };
+
+    const operationSuffixMap = {
+      create: '',
+      edit: '/edit',
+      delete: '/delete'
+    };
+
+    const DEFAULT_BACKEND_URL = 'http://127.0.0.1:5000';
+    const API_BASE_URL = (
+      window.__DS_BACKEND_URL__ ||
+      (window.location.origin && window.location.origin !== 'null'
+        ? window.location.origin
+        : DEFAULT_BACKEND_URL)
+    ).replace(/\/$/, '');
+
+    function buildUrl(route) {
+      return `${API_BASE_URL}${route.startsWith('/') ? route : `/${route}`}`;
+    }
+
+    function parseData(text) {
+      return text
+        .split(',')
+        .map(item => item.trim())
+        .filter(Boolean);
+    }
+
+    function getSelectedStructures() {
+      return Array.from(document.querySelectorAll('input[name="structure"]:checked'))
+        .map(item => item.value);
+    }
+
+    function getSelectedOperations() {
+      return Array.from(document.querySelectorAll('input[name="operation"]:checked'))
+        .map(item => item.value);
+    }
+
+    function updateOperationPanels() {
+      const selectedOperations = getSelectedOperations();
+      createPanel.hidden = !selectedOperations.includes('create');
+      editPanel.hidden = !selectedOperations.includes('edit');
+      deletePanel.hidden = !selectedOperations.includes('delete');
+    }
+
+    function normalizeBackendResponse(responseText) {
+      const raw = (responseText || '').trim();
+      if (!raw) return '(empty response)';
+
+      try {
+        const parsed = JSON.parse(raw);
+
+        if (typeof parsed === 'string') return parsed;
+        if (parsed && typeof parsed.message === 'string') return parsed.message;
+        if (parsed && typeof parsed.data === 'string') return parsed.data;
+        if (parsed && typeof parsed.result === 'string') return parsed.result;
+
+        return JSON.stringify(parsed, null, 2);
+      } catch {
+        return raw.replace(/<[^>]*>/g, '').trim();
+      }
+    }
+
+    function renderResults(results) {
+      if (!results.length) {
+        responseOutput.innerHTML = '<li>No response yet.</li>';
+        return;
+      }
+
+      responseOutput.innerHTML = '';
+      const fragment = document.createDocumentFragment();
+
+      results.forEach(({ label, value }) => {
+        const li = document.createElement('li');
+        const strong = document.createElement('strong');
+        strong.textContent = label;
+
+        const span = document.createElement('span');
+        span.textContent = value;
+
+        li.appendChild(strong);
+        li.appendChild(span);
+        fragment.appendChild(li);
+      });
+
+      responseOutput.appendChild(fragment);
+    }
+
+    function buildPayload(operation) {
+      if (operation === 'create') {
+        const values = parseData(dataInput.value);
+
+        if (!values.length) {
+          throw new Error('Please enter data for create.');
+        }
+
+        return {
+          values,
+          data: values,
+          text: dataInput.value
+        };
+      }
+
+      if (operation === 'edit') {
+        const indexText = editIndex.value.trim();
+        const valueText = editValue.value.trim();
+
+        if (!indexText) {
+          throw new Error('Please enter an index to edit.');
+        }
+
+        if (!valueText) {
+          throw new Error('Please enter a new value.');
+        }
+
+        return {
+          index: Number(indexText),
+          value: valueText
+        };
+      }
+
+      if (operation === 'delete') {
+        const indexText = deleteIndex.value.trim();
+
+        if (!indexText) {
+          throw new Error('Please enter an index to delete.');
+        }
+
+        return {
+          index: Number(indexText)
+        };
+      }
+
+      throw new Error('Unknown operation.');
+    }
+
+    async function sendToBackend(route, payload) {
+      const url = buildUrl(route);
+
+      console.log('Sending request to:', url);
+      console.log('Payload:', payload);
+
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      });
+
+      const responseText = await response.text();
+
+      if (!response.ok) {
+        throw new Error(`Request failed with status ${response.status}: ${responseText || 'No details'}`);
+      }
+
+      return normalizeBackendResponse(responseText);
+    }
+
+    async function sendSelectedData() {
+      const selectedStructures = getSelectedStructures();
+      const selectedOperations = getSelectedOperations();
+
+      if (!selectedStructures.length) {
+        status.textContent = 'Please select at least one data structure.';
+        renderResults([]);
+        return;
+      }
+
+      if (!selectedOperations.length) {
+        status.textContent = 'Please select at least one operation.';
+        renderResults([]);
+        return;
+      }
+
+      status.textContent = 'Sending...';
+      renderResults([]);
+
+      try {
+        const results = [];
+
+        for (const structure of selectedStructures) {
+          for (const operation of selectedOperations) {
+            const route = `${routeBaseMap[structure]}${operationSuffixMap[operation]}`;
+            const payload = buildPayload(operation);
+            const result = await sendToBackend(route, payload);
+
+            results.push({
+              label: `${structureLabels[structure] || structure} / ${operationLabels[operation] || operation}`,
+              value: result || '(empty response)'
+            });
+          }
+        }
+
+        status.textContent = `Sent to ${selectedStructures.length} structure(s) and ${selectedOperations.length} operation(s).`;
+        renderResults(results);
+      } catch (error) {
+        status.textContent = `Error: ${error.message}`;
+        renderResults([{ label: 'Error', value: error.message }]);
+      }
+    }
+
+    document.querySelectorAll('input[name="operation"]').forEach(item => {
+      item.addEventListener('change', updateOperationPanels);
+    });
+
+    updateOperationPanels();
+    sendBtn.addEventListener('click', sendSelectedData);
+  </script>
+</body>
+</html>
