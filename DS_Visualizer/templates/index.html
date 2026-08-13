@@ -143,12 +143,12 @@
 
       <div class="checklist">
         <label class="option">
-          <input type="checkbox" name="structure" value="list" checked />
+          <input type="radio" name="structure" value="list" checked />
           <span>List</span>
         </label>
 
         <label class="option">
-          <input type="checkbox" name="structure" value="linked_list" />
+          <input type="radio" name="structure" value="linked_list" />
           <span>Linked List</span>
         </label>
       </div>
@@ -159,18 +159,24 @@
 
       <div class="checklist">
         <label class="option">
-          <input type="checkbox" name="operation" value="create" checked />
+          <input type="radio" name="operation" value="create" checked />
           <span>Create</span>
         </label>
 
         <label class="option">
-          <input type="checkbox" name="operation" value="edit" />
+          <input type="radio" name="operation" value="edit" />
           <span>Edit</span>
         </label>
 
         <label class="option">
-          <input type="checkbox" name="operation" value="delete" />
+          <input type="radio" name="operation" value="delete" />
           <span>Delete</span>
+        </label>
+
+        <!-- Insert operation - shown only when Linked List is selected -->
+        <label class="option" id="insertOption" style="display: none;">
+          <input type="radio" name="operation" value="insert" />
+          <span>Insert (Linked List only)</span>
         </label>
       </div>
     </div>
@@ -193,6 +199,24 @@
       <div id="deletePanel" class="operation-panel" hidden>
         <label for="deleteIndex"><strong>Index to delete:</strong></label>
         <input type="number" id="deleteIndex" min="0" placeholder="Enter index" />
+      </div>
+
+      <!-- Insert panel for linked list -->
+      <div id="insertPanel" class="operation-panel" hidden>
+        <label for="insertPosition"><strong>Insert position:</strong></label>
+        <select id="insertPosition" style="width:100%; margin-top:6px; padding:8px; border-radius:6px; border:1px solid #cbd5e1;">
+          <option value="beginning">In beginning</option>
+          <option value="specific">Specific</option>
+          <option value="end">End</option>
+        </select>
+
+        <div id="insertIndexWrapper" style="margin-top:10px; display:none;">
+          <label for="insertSpecificIndex"><strong>Index (for Specific):</strong></label>
+          <input type="number" id="insertSpecificIndex" min="0" placeholder="Enter index" />
+        </div>
+
+        <label for="insertValue" style="margin-top:10px; display:block;"><strong>Value to insert:</strong></label>
+        <input type="text" id="insertValue" placeholder="Enter value to insert" />
       </div>
 
       <div class="button-group">
@@ -219,10 +243,18 @@
     const createPanel = document.getElementById('createPanel');
     const editPanel = document.getElementById('editPanel');
     const deletePanel = document.getElementById('deletePanel');
+    const insertPanel = document.getElementById('insertPanel');
+
+    const insertPosition = document.getElementById('insertPosition');
+    const insertIndexWrapper = document.getElementById('insertIndexWrapper');
+    const insertSpecificIndex = document.getElementById('insertSpecificIndex');
+    const insertValue = document.getElementById('insertValue');
 
     const sendBtn = document.getElementById('sendBtn');
     const status = document.getElementById('status');
     const responseOutput = document.getElementById('responseOutput');
+
+    const insertOptionLabel = document.getElementById('insertOption');
 
     const structureLabels = {
       list: 'List',
@@ -232,7 +264,8 @@
     const operationLabels = {
       create: 'Create',
       edit: 'Edit',
-      delete: 'Delete'
+      delete: 'Delete',
+      insert: 'Insert'
     };
 
     const routeBaseMap = {
@@ -244,6 +277,7 @@
       create: '',
       edit: '/edit',
       delete: '/delete'
+      // insert is handled specially for linked_list
     };
 
     const DEFAULT_BACKEND_URL = 'http://127.0.0.1:5000';
@@ -280,7 +314,41 @@
       createPanel.hidden = !selectedOperations.includes('create');
       editPanel.hidden = !selectedOperations.includes('edit');
       deletePanel.hidden = !selectedOperations.includes('delete');
+      insertPanel.hidden = !selectedOperations.includes('insert');
     }
+
+    function updateOperationOptions() {
+      const selectedStructures = getSelectedStructures();
+      const linkedSelected = selectedStructures.includes('linked_list');
+
+      // show/hide insert option based on Linked List selection
+      insertOptionLabel.style.display = linkedSelected ? 'flex' : 'none';
+      const insertCheckbox = insertOptionLabel.querySelector('input[name="operation"][value="insert"]');
+      if (!linkedSelected) {
+        if (insertCheckbox) insertCheckbox.checked = false;
+      }
+
+      updateOperationPanels();
+    }
+
+    // show/hide index input when insert position is "specific"
+    insertPosition.addEventListener('change', () => {
+      const pos = insertPosition.value;
+      insertIndexWrapper.style.display = pos === 'specific' ? 'block' : 'none';
+    });
+
+    // update insert option visibility when structures change
+    document.querySelectorAll('input[name="structure"]').forEach(item => {
+      item.addEventListener('change', updateOperationOptions);
+    });
+
+    // also update when operations change (panels)
+    document.querySelectorAll('input[name="operation"]').forEach(item => {
+      item.addEventListener('change', updateOperationPanels);
+    });
+
+    updateOperationOptions();
+    updateOperationPanels();
 
     function normalizeBackendResponse(responseText) {
       const raw = (responseText || '').trim();
@@ -370,6 +438,32 @@
         };
       }
 
+      if (operation === 'insert') {
+        const pos = insertPosition.value;
+        const valueText = insertValue.value.trim();
+
+        if (!valueText) {
+          throw new Error('Please enter a value to insert.');
+        }
+
+        if (pos === 'specific') {
+          const idxText = insertSpecificIndex.value.trim();
+          if (!idxText) {
+            throw new Error('Please enter an index for specific insert.');
+          }
+          return {
+            position: 'specific',
+            index: Number(idxText),
+            value: valueText
+          };
+        }
+
+        return {
+          position: pos, // 'beginning' or 'end'
+          value: valueText
+        };
+      }
+
       throw new Error('Unknown operation.');
     }
 
@@ -421,7 +515,15 @@
 
         for (const structure of selectedStructures) {
           for (const operation of selectedOperations) {
-            const route = `${routeBaseMap[structure]}${operationSuffixMap[operation]}`;
+            // Insert is only supported for linked_list
+            if (operation === 'insert' && structure !== 'linked_list') {
+              throw new Error('Insert operation is only supported for Linked List.');
+            }
+
+            const route = (operation === 'insert' && structure === 'linked_list')
+              ? `${routeBaseMap['linked_list']}/insert`
+              : `${routeBaseMap[structure]}${operationSuffixMap[operation] || ''}`;
+
             const payload = buildPayload(operation);
             const result = await sendToBackend(route, payload);
 
@@ -440,11 +542,6 @@
       }
     }
 
-    document.querySelectorAll('input[name="operation"]').forEach(item => {
-      item.addEventListener('change', updateOperationPanels);
-    });
-
-    updateOperationPanels();
     sendBtn.addEventListener('click', sendSelectedData);
   </script>
 </body>
